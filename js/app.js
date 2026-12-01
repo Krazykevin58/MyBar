@@ -101,6 +101,10 @@
     saveState();
   }
   var photoUrl = "";
+  var photoBackup = { data: null, pending: null };
+  var BACKUP_APP = "duffliders-mybar";
+  var BACKUP_FORMAT = 1;
+  var pendingRestore = null;
   var defaultPoster = (function () {
     var img = document.getElementById("poster-img");
     return (img && img.getAttribute("src")) || "assets/hoedown-bg.jpg";
@@ -136,7 +140,8 @@
       var count = Number(next.pumpCount);
       if (!isFinite(count) || count < 1 || count > 9) count = 8;
       next.pumpCount = count;
-      if (!next.wifiBase) next.wifiBase = "http://mybar.local";
+      // An empty base means "this page's own board"; keep it on the board's page.
+      if (!next.wifiBase && !(next.wifiBase === "" && hostMightBeBoard())) next.wifiBase = "http://mybar.local";
       if (next.wifiToken == null) next.wifiToken = "";
       next.bottles = normalizeBottles(saved.bottles || base.bottles, count);
       next.drinks = (Array.isArray(saved.drinks) && saved.drinks.length ? saved.drinks : base.drinks).map(function (drink) {
@@ -735,6 +740,8 @@
     $("bottle-help").textContent = "Pump 1 on the screen is motor 0. This machine defaults to 8 pumps. Stock firmware 1.96 has no separate 8-pump sketch; it always builds nine driver slots, and this build leaves the ninth off unless you raise the count. A star on a drink, or a line that says top with, is poured by hand.";
     $("machine-log").textContent = (state.machineLog || []).join("\n");
     $("photo-preview").style.backgroundImage = photo.style.backgroundImage || "";
+    $("backup-status").textContent = "";
+    $("backup-link").hidden = true;
     renderEditors();
     if (!linesDirty) $("drink-lines").value = DuffRecipes.formatDrinkLines(state.drinks);
     applyLook();
@@ -1359,6 +1366,7 @@
     var img = $("poster-img");
     var blur = $("poster-blur");
     var quoted = url ? 'url("' + url + '")' : "";
+    if (!url) rememberPhotoForBackup(null);
     if (img) img.src = url || defaultPoster;
     if (blur) blur.style.backgroundImage = url ? quoted : 'url("' + defaultPoster + '")';
     if (photo) photo.style.backgroundImage = quoted;
@@ -1366,7 +1374,27 @@
     if (preview) preview.style.backgroundImage = quoted;
   }
 
+  function rememberPhotoForBackup(source) {
+    if (!source) {
+      photoBackup = { data: null, pending: null };
+      return;
+    }
+    if (typeof source === "string") {
+      photoBackup = { data: source, pending: null };
+      return;
+    }
+    var job = blobToData(source).then(function (dataUrl) {
+      if (photoBackup.pending === job) photoBackup = { data: dataUrl, pending: null };
+      return dataUrl;
+    }).catch(function () {
+      if (photoBackup.pending === job) photoBackup = { data: null, pending: null };
+      return null;
+    });
+    photoBackup = { data: null, pending: job };
+  }
+
   function applyPhotoBlob(blob) {
+    rememberPhotoForBackup(blob);
     if (photoUrl) URL.revokeObjectURL(photoUrl);
     photoUrl = URL.createObjectURL(blob);
     usingUpload = true;
@@ -1375,9 +1403,255 @@
   }
 
   function applyPhotoData(dataUrl) {
+    rememberPhotoForBackup(dataUrl);
     usingUpload = true;
     document.body.classList.add("has-upload");
     showPoster(dataUrl);
+  }
+
+  /* ---------- Backup and restore ---------- */
+
+  function todayStamp() {
+    var d = new Date();
+    function two(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
+  }
+
+  function currentSettings() {
+    saveState();
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (err) {}
+    return clone(state);
+  }
+
+  function buildBackup(photoData) {
+    var payload = {
+      app: BACKUP_APP,
+      kind: "settings-backup",
+      format: BACKUP_FORMAT,
+      savedAt: new Date().toISOString(),
+      savedFrom: location.protocol === "file:" ? "file" : location.origin,
+      storageKey: KEY,
+      settings: currentSettings(),
+      photo: photoData ? { type: (photoData.match(/^data:([^;,]+)/) || [])[1] || "image/jpeg", dataUrl: photoData } : null
+    };
+    var text = JSON.stringify(payload);
+    var name = "mybar-backup-" + todayStamp() + ".json";
+    return { name: name, text: text, payload: payload };
+  }
+
+  function backupFile(backup) {
+    var blob = new Blob([backup.text], { type: "application/json" });
+    var file = null;
+    try { file = new File([blob], backup.name, { type: "application/json" }); } catch (err) {}
+    return { blob: blob, file: file };
+  }
+
+  function offerDownload(backup, blob) {
+    var link = $("backup-link");
+    if (link.dataset.url) URL.revokeObjectURL(link.dataset.url);
+    var url = URL.createObjectURL(blob);
+    link.dataset.url = url;
+    link.href = url;
+    link.download = backup.name;
+    link.textContent = "Download " + backup.name;
+    link.hidden = false;
+    return link;
+  }
+
+  function backupSummary(payload) {
+    var s = payload.settings || {};
+    var drinks = Array.isArray(s.drinks) ? s.drinks.length : 0;
+    var bottles = Array.isArray(s.bottles) ? s.bottles.filter(function (b) { return b && b.name; }).length : 0;
+    return drinks + " drinks, " + bottles + " bottles" + (payload.photo ? ", and your photo" : ", no photo (the Hoedown poster is built in)");
+  }
+
+  function saveBackup() {
+    var status = $("backup-status");
+    function finish(photoData) {
+      var backup = buildBackup(photoData);
+      var made = backupFile(backup);
+      var link = offerDownload(backup, made.blob);
+      status.textContent = "Backup ready: " + backupSummary(backup.payload) + ".";
+      var canShare = made.file && navigator.share && navigator.canShare && navigator.canShare({ files: [made.file] });
+      if (canShare) {
+        navigator.share({ files: [made.file], title: backup.name }).then(function () {
+          status.textContent = "Backup saved: " + backupSummary(backup.payload) + ".";
+        }).catch(function (err) {
+          if (err && err.name === "AbortError") {
+            status.textContent = "Backup not saved. Tap Save a backup to try again, or use the download link.";
+          } else {
+            status.textContent = "Sharing did not open. Tap the download link below to save " + backup.name + ".";
+          }
+        });
+      } else {
+        link.click();
+        status.textContent = "Backup downloaded as " + backup.name + ": " + backupSummary(backup.payload) + ". If nothing saved, tap the link below.";
+      }
+    }
+    if (photoBackup.pending) {
+      // The photo is still being read. This loses the tap, so share falls back to the link.
+      status.textContent = "Reading the photo…";
+      photoBackup.pending.then(function (data) { finish(data); });
+      return;
+    }
+    finish(photoBackup.data);
+  }
+
+  function validateBackup(text) {
+    var data;
+    try { data = JSON.parse(text); } catch (err) { return { error: "That file is not a MyBar backup (it is not JSON)." }; }
+    if (!data || typeof data !== "object" || data.app !== BACKUP_APP || data.kind !== "settings-backup") {
+      return { error: "That file is not a MyBar backup." };
+    }
+    if (typeof data.format !== "number" || data.format > BACKUP_FORMAT) {
+      return { error: "That backup came from a newer version of the app. Update the app, then try again." };
+    }
+    var s = data.settings;
+    if (!s || typeof s !== "object" || Array.isArray(s)) return { error: "That backup has no settings inside." };
+    if (s.drinks != null && !Array.isArray(s.drinks)) return { error: "The drinks in that backup are damaged." };
+    if (Array.isArray(s.drinks) && s.drinks.some(function (d) { return !d || typeof d.name !== "string" || (d.ingredients != null && !Array.isArray(d.ingredients)); })) {
+      return { error: "The drinks in that backup are damaged." };
+    }
+    if (s.bottles != null && (!Array.isArray(s.bottles) || s.bottles.some(function (b) { return !b || typeof b !== "object"; }))) {
+      return { error: "The bottles in that backup are damaged." };
+    }
+    if (data.photo != null) {
+      if (typeof data.photo !== "object" || typeof data.photo.dataUrl !== "string" || !/^data:image\/[a-z0-9.+-]+;base64,/i.test(data.photo.dataUrl)) {
+        return { error: "The photo in that backup is damaged." };
+      }
+    }
+    return { data: data };
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    var comma = dataUrl.indexOf(",");
+    var type = (dataUrl.slice(5, comma).split(";")[0]) || "image/jpeg";
+    var bin = atob(dataUrl.slice(comma + 1));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: type });
+  }
+
+  /* Machine options depend on where the page is open. On the board's own page
+     (mybar.local or a LAN address) the board is the same origin, so Wi-Fi mode
+     with an empty base is right, not a github.io-era address. */
+  function adaptMachineOptions(settings, boardStatus) {
+    var next = clone(settings);
+    if (boardStatus && boardStatus.firmware) {
+      next.machineMode = "wifi";
+      next.wifiBase = "";
+    } else if (hostMightBeBoard() && next.machineMode === "wifi") {
+      next.wifiBase = "";
+    } else if (!hostMightBeBoard() && next.wifiBase === "") {
+      next.wifiBase = "http://mybar.local";
+    }
+    return next;
+  }
+
+  function probeBoard() {
+    if (!hostMightBeBoard() || location.protocol === "file:") return Promise.resolve(null);
+    return fetch("/api/status", { cache: "no-store" }).then(function (res) {
+      var kind = res.headers.get("content-type") || "";
+      if (!res.ok || kind.indexOf("json") < 0) return null;
+      return res.json();
+    }).catch(function () { return null; });
+  }
+
+  function openRestore(data, fileName) {
+    pendingRestore = data;
+    var list = $("restore-list");
+    list.replaceChildren();
+    var when = new Date(data.savedAt);
+    var lines = [
+      "File: " + fileName,
+      "Saved " + (isNaN(when) ? "at an unknown time" : when.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })) + (data.savedFrom && data.savedFrom !== "file" ? " on " + data.savedFrom.replace(/^https?:\/\//, "") : ""),
+      "Has " + backupSummary(data)
+    ];
+    if (data.settings.pin && data.settings.pin !== state.pin) lines.push("The settings PIN will change to the one in the backup.");
+    if (hostMightBeBoard()) lines.push("Machine: this is the MyBar's own page, so it will talk to this board over Wi-Fi.");
+    lines.forEach(function (text) {
+      var li = document.createElement("li");
+      li.textContent = text;
+      list.appendChild(li);
+    });
+    var layer = $("restore-layer");
+    layer.hidden = false;
+    layer.classList.add("is-on");
+  }
+
+  function closeRestore() {
+    pendingRestore = null;
+    var layer = $("restore-layer");
+    layer.classList.remove("is-on");
+    layer.hidden = true;
+  }
+
+  function applyRestore() {
+    var data = pendingRestore;
+    if (!data) return;
+    var button = $("restore-yes");
+    button.disabled = true;
+    probeBoard().then(function (status) {
+      var settings = adaptMachineOptions(data.settings, status);
+      var photoStep = data.photo ? saveImage(dataUrlToBlob(data.photo.dataUrl)) : clearImage();
+      return photoStep.catch(function () {
+        showToast("The photo would not fit on this iPad. Everything else is restored.");
+      }).then(function () {
+        // Clear the fallback copy when IndexedDB took the photo.
+        if (data.photo) {
+          return loadImage().then(function (stored) {
+            if (stored && typeof stored !== "string") localStorage.removeItem(KEY + "-photo");
+          });
+        }
+      }).then(function () {
+        localStorage.setItem(KEY, JSON.stringify(settings));
+        try { sessionStorage.setItem(KEY + "-restored", "1"); } catch (err) {}
+        location.reload();
+      });
+    }).catch(function () {
+      button.disabled = false;
+      showToast("That backup could not be written on this iPad. Nothing was changed.");
+    });
+  }
+
+  function bindBackup() {
+    $("backup-save").addEventListener("click", saveBackup);
+    $("restore-file").addEventListener("change", function () {
+      var input = $("restore-file");
+      var file = input.files && input.files[0];
+      input.value = "";
+      if (!file) return;
+      if (file.size > 30 * 1024 * 1024) {
+        showToast("That file is too big to be a MyBar backup.");
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var checked = validateBackup(String(reader.result || ""));
+        if (checked.error) {
+          $("backup-status").textContent = checked.error;
+          showToast(checked.error);
+          return;
+        }
+        openRestore(checked.data, file.name);
+      };
+      reader.onerror = function () { showToast("That file did not open. Pick it again from Files."); };
+      reader.readAsText(file);
+    });
+    $("restore-no").addEventListener("click", closeRestore);
+    $("restore-yes").addEventListener("click", applyRestore);
+    $("restore-layer").addEventListener("click", function (event) {
+      if (event.target === $("restore-layer")) closeRestore();
+    });
+    try {
+      if (sessionStorage.getItem(KEY + "-restored")) {
+        sessionStorage.removeItem(KEY + "-restored");
+        setTimeout(function () { showToast("Backup restored. Your drinks, bottles and settings are back."); }, 300);
+      }
+    } catch (err) {}
   }
 
   function bindNav() {
@@ -1446,6 +1720,7 @@
       if (event.key === "Escape") {
         closeConfirm();
         closePin();
+        closeRestore();
       }
     });
   }
@@ -1488,6 +1763,7 @@
   bindGear($("gear"));
   bindGear($("card-gear"));
   bindSettings();
+  bindBackup();
   bindNav();
   MyBarControl.configure({ base: state.wifiBase, token: state.wifiToken });
   applyLook();
