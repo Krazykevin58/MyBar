@@ -1,0 +1,122 @@
+# Duffliders Bar
+
+A full-screen drink menu for the Duffliders’ MyBar, built for the Holiday Hoedown and for an iPad in Safari. Guests get a big welcome and big buttons. The cocktail machine stays in **practice mode** until the board is actually connected.
+
+The machine side is written up in [CONTROL.md](CONTROL.md). Short version: stock firmware 1.96 speaks Bluetooth, not Wi-Fi, and iPad Safari cannot open that Bluetooth connection. The app still builds the real command strings so they are ready. It does not pretend to pump.
+
+## Open it on the iPad
+
+The reliable way for the party is a small web server on a computer that is on the same Wi-Fi as the iPad. Settings and the uploaded photo stick, and you can add the page to the Home Screen.
+
+From this folder:
+
+```bash
+python3 -m http.server 8741
+```
+
+On the iPad, in **Safari**, open `http://<that computer's address>:8741`.
+
+Then:
+
+1. Tap the Share button.
+2. Tap **Add to Home Screen**.
+3. Name it Duffliders.
+4. Open it from the new icon so it fills the screen.
+
+The manifest, the apple touch icon, and `apple-mobile-web-app-capable` are already in the page. Add to Home Screen is a Safari action. Chrome on the iPad will not install it the same way.
+
+### One file, AirDrop, or Files
+
+`single/duffliders-mybar.html` is the same app with the poster, fonts, and scripts inside the file. AirDrop that file to the iPad and open it from Files.
+
+`python3 scripts/build-single.py` rebuilds it after you change the multi-file copy.
+
+What `file://` will not do, honestly:
+
+- **Bluetooth.** Live mode needs `https://` (or `localhost`) and a browser with Web Bluetooth. Safari has neither. Practice mode still works.
+- **Add to Home Screen as a real app.** That wants the page served over http or https, not a file in Files.
+- **Saved settings and photos.** Safari’s storage for `file://` is unreliable and can vanish when the tab closes. Use the small server above if the menu has to survive the night.
+- **The service worker.** It only registers on `http:` and `https:`. Offline after the first visit is for the hosted copy.
+
+The multi-file folder also opens if you AirDrop the whole folder and tap `index.html`. Relative scripts and the poster load. The storage warning is the same.
+
+## What you can change without editing code
+
+Tap the gear.
+
+- **PIN** starts at `1212`. Hold the gear does nothing until you switch the lock to “Hold the gear” or “Unlocked.”
+- Forgot the PIN on the iPad: on the lock screen, hold the sentence under the keypad for 8 seconds. It sets the PIN back to `1212`.
+- **Welcome words** are the small line, the title, the subtitle, and the button. Defaults: “The Duffliders”, “Welcome to our home”, “What drink would you like?”
+- **Photo:** Choose a photo. It is scaled down (long edge 1600, JPEG) and stored in IndexedDB on that iPad, with a `localStorage` fallback if IndexedDB refuses. “Use the Hoedown poster” clears it. A 12 megapixel camera roll picture is not stored raw.
+- **Look:** Hoedown, Lodge, Midnight, Neon, plus accent / ink / paper, and four fonts. Slab and Rye ship in the folder (they work offline). Typewriter and System use fonts the iPad already has.
+- **Drinks:** cards, or one drink per line. A star is something a person adds.
+
+  ```
+  Hoedown Mule | vodka 1.5, ginger beer 4, lime juice 0.75, mint *
+  ```
+
+- **Bottles:** eight rows by default, Pump 1 through Pump 8 (motors 0 through 7). Vodka, tequila, light rum, bourbon, triple sec, lime juice, cranberry juice, simple syrup. Stock firmware 1.96 has no separate 8-pump program; it always builds nine driver slots, and this build leaves the ninth off unless you raise Pumps in settings. A line ending in `*` is poured by hand (“top with ginger beer”). Drinks that need a bottle you do not have are grey, unless you turn off “Show drinks that are missing a bottle.”
+- **Ask before pouring** is on. Turn it off if you want one tap.
+- **Machine** is practice unless you explicitly pick Live Bluetooth. The command log shows the strings from [CONTROL.md](CONTROL.md). Milliseconds per ounce defaults to 10000 and is a guess, not a firmware value. Measure a pump before you trust it.
+
+Reset the whole party setup is at the bottom of Settings. It clears words, menu, bottles, colors, and the photo.
+
+## Where settings live
+
+| What | Where |
+|---|---|
+| Words, theme, drinks, bottles, PIN, machine options | `localStorage` key `duffliders-mybar-v1` |
+| Uploaded photo | IndexedDB database `duffliders-bar`, store `files`, key `background`. If that fails, `localStorage` key `duffliders-mybar-v1-photo` |
+| Default poster | `assets/hoedown-bg.jpg`, also baked into the single-file HTML |
+
+Clearing Safari’s website data for the page wipes both.
+
+## The picture
+
+`assets/hoedown-bg.jpg` is Kevin’s Hoedown poster, shown whole across the top of the welcome screen. The guest card sits underneath it, so the poster title stays readable. It does not include a date, a time, or a food list.
+
+Settings → Photo still replaces it with any picture from the iPad library. “Use the Hoedown poster” puts this file back. If you swap the JPEG at `assets/hoedown-bg.jpg`, run `python3 scripts/build-single.py` again so the one-file copy picks it up.
+
+## Menu that ships
+
+Demo bottles, all marked Demo: bourbon, rye, vodka, spiced rum, cranberry juice, orange juice, ginger beer, lime juice, simple syrup.
+
+The starter menu fits those eight bottles: Margarita, Cosmopolitan, Daiquiri, Whiskey Sour, Cape Codder, a lime Lemon Drop, and Sea Breeze, Moscow Mule, Tequila Sunrise, and Rum and Coke with a “top with” step for grapefruit, ginger beer, orange juice, or cola. The settings PIN is still 1212 until you change it.
+
+## Practice pour
+
+Pick a drink. If “Ask before pouring” is on, confirm. The glass fills, the ingredient names step through, and the screen says **Practice pour**. Nothing is transmitted. Cancel returns to the menu.
+
+With “Show the pump command on the pour screen” on, each row also shows the motor string, for example `0-f-20000`.
+
+## Project files
+
+| Path | What it is |
+|---|---|
+| `index.html`, `css/app.css`, `js/app.js` | The page. No build step. Open `index.html` |
+| `js/machine.js` | Command builder and Bluetooth / practice transports |
+| `js/recipes.js` | Drink lines and bottle matching |
+| `manifest.webmanifest`, `sw.js`, `assets/apple-touch-icon.png` | Home Screen |
+| `single/duffliders-mybar.html` | One file, poster included |
+| `CONTROL.md` | Firmware protocol, with links |
+| `firmware-future/WIFI_API.md` | A Wi-Fi idea for later. Not on the board |
+| `assets/OFL-Rye.txt`, `assets/OFL-AlfaSlabOne.txt` | Font licenses (SIL Open Font License) |
+| `screenshots/` | iPad-sized shots of the welcome screen and the menu |
+
+Check the command builder without a browser:
+
+```bash
+node scripts/self-test.js
+```
+
+## Screenshots
+
+Welcome and the drink grid, at the two iPad sizes:
+
+![Welcome, landscape](screenshots/welcome-1024x768.png)
+
+![Drinks, landscape](screenshots/drinks-1024x768.png)
+
+![Welcome, portrait](screenshots/welcome-768x1024.png)
+
+![Drinks, portrait](screenshots/drinks-768x1024.png)

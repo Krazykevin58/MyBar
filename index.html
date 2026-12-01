@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Duffliders Bar">
+  <meta name="theme-color" content="#7a2a22">
+  <title>Duffliders Bar</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-screen="welcome">
+  <div id="app" data-font="slab">
+    <div class="photo" id="photo" hidden></div>
+
+    <section id="screen-welcome" class="screen is-on" aria-label="Welcome">
+      <div class="welcome-stage">
+        <div class="poster-blur" id="poster-blur" aria-hidden="true"></div>
+        <img class="poster-fit" id="poster-img" src="assets/hoedown-bg.jpg" alt="Dufflider's Holiday Hoedown">
+        <div class="welcome-inner">
+          <div class="welcome-card">
+            <button type="button" class="card-gear" id="card-gear" aria-label="Settings">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.22-1.12.53-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.82 14.5a.5.5 0 0 0-.12.64l1.92 3.32c.13.23.4.32.64.22l2.39-.96c.5.41 1.05.73 1.63.94l.36 2.54c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.54c.58-.21 1.13-.53 1.63-.94l2.39.96c.23.1.5 0 .64-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.56zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+            </button>
+            <div class="welcome-copy">
+              <button type="button" class="mode-chip" id="mode-chip">Practice mode</button>
+              <p class="kicker" id="welcome-kicker"></p>
+              <h1 id="welcome-title"></h1>
+              <p class="sub" id="welcome-sub"></p>
+            </div>
+            <button type="button" class="cta" id="welcome-go">Pick a drink</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-drinks" class="screen solid" hidden aria-label="Drinks">
+      <header class="topbar">
+        <button type="button" class="back" id="back-home">Home</button>
+        <div>
+          <h2 id="drink-heading">What'll it be?</h2>
+          <p id="drink-count"></p>
+        </div>
+      </header>
+      <div class="banner" id="demo-banner" hidden></div>
+      <div class="drink-scroll">
+        <div class="drink-grid" id="drink-grid"></div>
+      </div>
+    </section>
+
+    <section id="screen-pour" class="screen pour" hidden aria-live="polite" aria-label="Making a drink">
+      <div class="pour-card">
+        <div class="glass-wrap">
+          <div class="streams" id="streams" aria-hidden="true"><i></i><i></i><i></i></div>
+          <svg class="glass" viewBox="0 0 200 240" aria-hidden="true">
+            <defs>
+              <clipPath id="glass-clip">
+                <path d="M46 36 H154 L140 158 Q100 176 60 158 Z"/>
+              </clipPath>
+              <linearGradient id="liquid-grad" x1="0" y1="1" x2="0" y2="0">
+                <stop id="liquid-a" offset="0" stop-color="#8a2e24"/>
+                <stop id="liquid-b" offset="1" stop-color="#e7b15a"/>
+              </linearGradient>
+            </defs>
+            <g clip-path="url(#glass-clip)">
+              <rect id="liquid" x="40" y="170" width="120" height="140" fill="url(#liquid-grad)"/>
+            </g>
+            <path d="M46 36 H154 L140 158 Q100 176 60 158 Z" fill="rgba(255,248,240,0.08)" stroke="currentColor" stroke-width="4"/>
+            <path d="M92 172 H108 V200" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+            <path d="M68 202 H132" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="pour-copy">
+          <p class="sim-note" id="pour-kicker">Practice pour</p>
+          <h2 id="pour-name"></h2>
+          <p class="pour-step" id="pour-step"></p>
+          <div class="pour-bar" aria-hidden="true"><span id="pour-fill"></span></div>
+          <ul class="pour-list" id="pour-list"></ul>
+          <div class="pour-actions">
+            <button type="button" class="btn ghost" id="pour-cancel">Cancel</button>
+            <button type="button" class="btn" id="pour-again" hidden>Another drink</button>
+            <button type="button" class="btn ghost" id="pour-home" hidden>Home</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-settings" class="screen solid" hidden aria-label="Settings">
+      <div class="settings-scroll">
+        <div class="settings-head">
+          <h2>Settings</h2>
+          <button type="button" class="back" id="close-settings">Done</button>
+        </div>
+        <div class="settings-wrap">
+          <section class="panel">
+            <h3>Welcome words</h3>
+            <p class="help">These sit on the opening screen. The poster art is separate, so you can change the words without covering the picture.</p>
+            <label class="field">Small line above the title<input id="set-kicker" type="text" autocomplete="off"></label>
+            <label class="field">Title<input id="set-title" type="text" autocomplete="off"></label>
+            <label class="field">Subtitle<input id="set-sub" type="text" autocomplete="off"></label>
+            <label class="field">Button<input id="set-cta" type="text" autocomplete="off"></label>
+          </section>
+
+          <section class="panel">
+            <h3>Photo</h3>
+            <p class="help">Pick any picture from the iPad photo library. It is shrunk before it is saved, so a big camera photo will not blow up the page. It stays on this iPad after a reload.</p>
+            <div id="photo-preview"></div>
+            <div class="photo-actions">
+              <label class="btn" for="photo-file">Choose a photo</label>
+              <input id="photo-file" type="file" accept="image/*" hidden>
+              <button type="button" class="tiny" id="photo-reset">Use the Hoedown poster</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h3>Look</h3>
+            <div class="theme-row" id="theme-row">
+              <button type="button" data-theme="hoedown">Hoedown</button>
+              <button type="button" data-theme="lodge">Lodge</button>
+              <button type="button" data-theme="midnight">Midnight</button>
+              <button type="button" data-theme="neon">Neon</button>
+            </div>
+            <div class="color-row" style="margin-top:12px">
+              <label>Accent <input id="color-accent" type="color"></label>
+              <label>Ink <input id="color-ink" type="color"></label>
+              <label>Paper <input id="color-paper" type="color"></label>
+            </div>
+            <label class="field">Font
+              <select id="set-font">
+                <option value="slab">Slab — readable across the room</option>
+                <option value="rye">Rye — ornate western</option>
+                <option value="typewriter">Typewriter — already on iPad</option>
+                <option value="system">System — plain and clear</option>
+              </select>
+            </label>
+          </section>
+
+          <section class="panel">
+            <h3>Drinks</h3>
+            <p class="help">One drink per line. Amounts are ounces. A star is added by hand after the pour. After ||, steps before the pour, then &gt;&gt;, then the Finish it steps.</p>
+            <pre class="help">Hoedown Mule | vodka 1.5, ginger beer 4, lime juice 0.75, mint *</pre>
+            <div id="drink-editor"></div>
+            <button type="button" class="tiny" id="add-drink">Add a drink</button>
+            <label class="field">Edit as lines
+              <textarea id="drink-lines" class="lines" spellcheck="false"></textarea>
+            </label>
+            <p class="help" id="line-status"></p>
+            <button type="button" class="btn" id="apply-lines">Apply the lines</button>
+          </section>
+
+          <section class="panel">
+            <h3>Bottles</h3>
+            <p class="help" id="bottle-help"></p>
+            <div id="bottle-editor"></div>
+            <label class="check"><input id="set-show-all" type="checkbox"> Show drinks that are missing a bottle</label>
+          </section>
+
+          <section class="panel">
+            <h3>Guests</h3>
+            <label class="check"><input id="set-confirm" type="checkbox"> Ask before pouring</label>
+            <label class="check"><input id="set-finish" type="checkbox"> Show glass prep and Finish it</label>
+            <label class="field">Settings lock
+              <select id="set-lock">
+                <option value="pin">PIN</option>
+                <option value="hold">Hold the gear</option>
+                <option value="off">Unlocked</option>
+              </select>
+            </label>
+            <label class="field">PIN (4 to 6 digits)<input id="set-pin" type="text" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+            <p class="help">The gear in the corner opens this screen. Guests at the party should not wander in. The starting PIN is 1212. On the lock screen, hold the heading for 8 seconds if you forget it.</p>
+          </section>
+
+          <section class="panel" id="machine-panel">
+            <h3>Machine</h3>
+            <p class="help" id="machine-help"></p>
+            <div class="theme-row">
+              <button type="button" id="mode-sim" data-mode="simulated">Practice</button>
+              <button type="button" id="mode-wifi" data-mode="wifi">Wi-Fi (mybar.local)</button>
+              <button type="button" id="mode-ble" data-mode="ble">Live Bluetooth</button>
+            </div>
+            <p class="help" id="ble-help"></p>
+            <label class="field">Board address<input id="set-wifi-base" type="text" autocomplete="off"></label>
+            <label class="field">API token, if the board has one<input id="set-wifi-token" type="text" autocomplete="off"></label>
+            <label class="field">Pumps on this machine
+              <input id="set-pumps" type="number" min="1" max="9" step="1">
+            </label>
+            <div class="row-actions">
+              <button type="button" class="btn secondary" id="wifi-prime">Prime pumps</button>
+              <button type="button" class="btn secondary" id="wifi-clean">Reverse flush</button>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="btn" id="ble-connect">Connect to MyBar</button>
+              <button type="button" class="btn secondary" id="ble-disconnect">Disconnect</button>
+            </div>
+            <label class="field">Milliseconds per ounce
+              <input id="set-ms" type="number" min="100" max="60000" step="100">
+            </label>
+            <p class="help">This number is not in the MyBar firmware. Someone who owned a machine guessed 10 seconds per ounce. Measure your own pumps before a real pour. Practice mode only uses it to write the command it would send.</p>
+            <label class="check"><input id="set-debug" type="checkbox"> Show the pump command on the pour screen</label>
+            <div class="theme-row" id="direct-commands">
+              <button type="button" class="tiny" data-cmd="firmwareVersion">Ask version</button>
+              <button type="button" class="tiny" data-cmd="settings">Ask settings</button>
+              <button type="button" class="tiny" data-cmd="stopMotors">Stop pumps</button>
+              <button type="button" class="tiny" data-cmd="bluetoothID">Ask Bluetooth id</button>
+            </div>
+            <p class="help">Glass sensor commands are real and they stick on the board. Practice mode only writes them in the log.</p>
+            <div class="theme-row">
+              <button type="button" class="tiny" data-cmd="distanceSensorOn">Glass sensor on</button>
+              <button type="button" class="tiny" data-cmd="distanceSensorOff">Glass sensor off</button>
+            </div>
+            <pre class="machine-log" id="machine-log"></pre>
+          </section>
+
+          <section class="panel">
+            <h3>On the iPad</h3>
+            <p class="help">Safari → Share → Add to Home Screen. Open the icon so the bar fills the screen. A one-file copy lives at <span id="single-path">single/duffliders-mybar.html</span>. Details are in the README, including what file:// cannot do.</p>
+            <button type="button" class="btn secondary" id="reset-all">Reset the whole party setup</button>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet" id="confirm-layer" hidden>
+      <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <p class="kicker" id="confirm-kicker"></p>
+        <h3 id="confirm-title"></h3>
+        <ul class="ing-list" id="confirm-list"></ul>
+        <div class="sheet-actions">
+          <button type="button" class="btn secondary" id="confirm-no">Not this one</button>
+          <button type="button" class="btn" id="confirm-yes">Pour it</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pin-layer" id="pin-layer" hidden>
+      <div class="pin-card" id="pin-card" role="dialog" aria-modal="true" aria-labelledby="pin-heading">
+        <h3 id="pin-heading">Settings are locked</h3>
+        <p class="pin-dots" id="pin-dots"></p>
+        <div class="pin-keys" id="pin-keys"></div>
+        <p class="pin-hint" id="pin-hint">Hold this sentence for 8 seconds to set the PIN back to 1212.</p>
+        <button type="button" class="btn secondary" id="pin-cancel" style="width:100%;margin-top:12px">Back to the party</button>
+      </div>
+    </div>
+
+    <button type="button" class="gear" id="gear" aria-label="Settings">
+      <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25"/></svg>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.22-1.12.53-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.82 14.5a.5.5 0 0 0-.12.64l1.92 3.32c.13.23.4.32.64.22l2.39-.96c.5.41 1.05.73 1.63.94l.36 2.54c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.54c.58-.21 1.13-.53 1.63-.94l2.39.96c.23.1.5 0 .64-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.56zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+    </button>
+    <div class="finish-card" id="prep-card" hidden>
+      <div class="finish-panel" role="dialog" aria-modal="true" aria-labelledby="prep-heading">
+        <p class="kicker" id="prep-heading">Get your glass ready</p>
+        <h2 id="prep-name"></h2>
+        <ul id="prep-list"></ul>
+        <div class="sheet-actions">
+          <button type="button" class="btn secondary" id="prep-no">Not now</button>
+          <button type="button" class="btn" id="prep-yes">Ready, pour</button>
+        </div>
+      </div>
+    </div>
+    <div class="finish-card" id="finish-card" hidden>
+      <div class="finish-panel" role="dialog" aria-modal="true" aria-labelledby="finish-heading">
+        <p class="kicker">Finish it</p>
+        <h2 id="finish-name"></h2>
+        <p id="finish-heading" class="finish-lead">Before you hand it over</p>
+        <ul id="finish-list"></ul>
+        <button type="button" class="btn" id="finish-ok">Got it</button>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+  <script src="js/machine.js"></script>
+  <script src="js/recipes.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
