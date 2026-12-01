@@ -66,6 +66,15 @@ Reset the whole party setup is at the bottom of Settings. It clears words, menu,
 - **Shots:** the drinks screen has tabs: Everything, Cocktails, Mocktails, Shots. Every named bottle gets a Shots card with **Single** (1 ½ oz) and **Double** (3 oz). A shot goes through the same confirm and pour screens as a drink. After any pour, **Add a shot** jumps to the Shots tab, so a guest can top a vodka drink with something else.
 - **Mocktails:** five alcohol-free drinks ship with the menu: Ranch Hand Mule, Cranberry Kicker, Dusty Trail Limeade, Sundown Sipper, Cowpoke Shirley Temple. They pump only lime juice, cranberry juice, and simple syrup; the fizz is poured by hand, with an amount: 5 oz ginger beer, 3 oz ginger beer, 4 oz soda water, 3 oz orange juice, 5 oz ginger ale plus a splash of grenadine. A drink gets the "Mocktail · no alcohol" badge only when every ingredient is something known to be alcohol-free, so drinks you add are sorted the same way. Unknown ingredients keep a drink off the mocktail list.
 
+## Short or Tall
+
+Tapping a cocktail or mocktail asks **Short** or **Tall** with two big buttons. Shots skip this and stay Single or Double.
+
+- **Tall** is the recipe as written on the menu: a highball, about 12 oz with ice, up to about 7 ½ oz of drink.
+- **Short** is a rocks glass, about 8 oz with ice. Everything is scaled to **60%**: pumped amounts exactly, hand-poured “top with” amounts rounded to the nearest ¼ oz. A splash stays a splash. A Short Moscow Mule is about 1 oz vodka (0.9 exactly), ¼ oz lime juice, and top with 2 ½ oz ginger beer.
+- The glass in the prep steps follows the size (“ice in a rocks glass” or “ice in a tall glass”). A drink with no glass step gets “Use a rocks glass” or “Use a tall glass”. The pour screen says “Moscow Mule · Short”.
+- Settings → Guests → **Drink size** can skip the question: Always Tall or Always Short.
+
 ## Back up and restore
 
 Settings → **Back up and restore**.

@@ -166,6 +166,13 @@
             <h3>Guests</h3>
             <label class="check"><input id="set-confirm" type="checkbox"> Ask before pouring</label>
             <label class="check"><input id="set-finish" type="checkbox"> Show glass prep and Finish it</label>
+            <label class="field">Drink size
+              <select id="set-size">
+                <option value="ask">Ask Short or Tall every time</option>
+                <option value="tall">Always Tall (highball)</option>
+                <option value="short">Always Short (rocks glass)</option>
+              </select>
+            </label>
             <label class="field">Settings lock
               <select id="set-lock">
                 <option value="pin">PIN</option>
@@ -247,6 +254,30 @@
         <div class="sheet-actions">
           <button type="button" class="btn secondary" id="confirm-no">Not this one</button>
           <button type="button" class="btn" id="confirm-yes">Pour it</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet" id="size-layer" hidden>
+      <div class="sheet-card size-card" role="dialog" aria-modal="true" aria-labelledby="size-title">
+        <p class="kicker" id="size-name"></p>
+        <h3 id="size-title">What size?</h3>
+        <div class="size-choices">
+          <button type="button" class="size-btn" id="size-short">
+            <svg class="size-glass" viewBox="0 0 60 80" aria-hidden="true"><path d="M10 34 H50 L46 72 Q30 76 14 72 Z" fill="currentColor" opacity="0.18"/><path d="M10 34 H50 L46 72 Q30 76 14 72 Z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/></svg>
+            <strong>Short</strong>
+            <span class="size-note"></span>
+            <span class="size-amount"></span>
+          </button>
+          <button type="button" class="size-btn" id="size-tall">
+            <svg class="size-glass" viewBox="0 0 60 80" aria-hidden="true"><path d="M14 6 H46 L43 74 Q30 77 17 74 Z" fill="currentColor" opacity="0.18"/><path d="M14 6 H46 L43 74 Q30 77 17 74 Z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/></svg>
+            <strong>Tall</strong>
+            <span class="size-note"></span>
+            <span class="size-amount"></span>
+          </button>
+        </div>
+        <div class="sheet-actions">
+          <button type="button" class="btn secondary" id="size-no">Not this one</button>
         </div>
       </div>
     </div>
