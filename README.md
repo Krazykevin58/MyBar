@@ -61,6 +61,20 @@ Tap the gear.
 
 Reset the whole party setup is at the bottom of Settings. It clears words, menu, bottles, colors, and the photo.
 
+## Shots and mocktails
+
+- **Shots:** the drinks screen has tabs: Everything, Cocktails, Mocktails, Shots. Every named bottle gets a Shots card with **Single** (1 ½ oz) and **Double** (3 oz). A shot goes through the same confirm and pour screens as a drink. After any pour, **Add a shot** jumps to the Shots tab, so a guest can top a vodka drink with something else.
+- **Mocktails:** five alcohol-free drinks ship with the menu: Ranch Hand Mule, Cranberry Kicker, Dusty Trail Limeade, Sundown Sipper, Cowpoke Shirley Temple. They pump only lime juice, cranberry juice, and simple syrup; the fizz (ginger beer, soda water, ginger ale, orange juice) is poured by hand. A drink gets the "Mocktail · no alcohol" badge only when every ingredient is something known to be alcohol-free, so drinks you add are sorted the same way. Unknown ingredients keep a drink off the mocktail list.
+
+## Back up and restore
+
+Settings → **Back up and restore**.
+
+- **Save a backup** writes one file, `mybar-backup-YYYY-MM-DD.json`, with everything in Settings: words, look, drinks, bottles, PIN, machine options, and the uploaded photo (if there is one). On the iPad the Share sheet opens, so pick **Save to Files**, AirDrop, or Messages. Where sharing is not available, the file downloads, and a download link stays on screen.
+- **Restore a backup** opens the file picker. Pick the `.json` file. The app checks that it is a MyBar backup, shows what is inside, and asks before it replaces the current drinks, bottles and settings, including the PIN. Then the page reloads with the restored setup.
+- **Moving to the board:** set everything up at the GitHub Pages copy, save a backup, flash the MyBar, then open `http://mybar.local` and restore. On the board's own page the app talks to that board over Wi-Fi, whatever machine address was saved at GitHub Pages.
+- A backup with no photo puts the Hoedown poster back.
+
 ## Where settings live
 
 | What | Where |

@@ -1,4 +1,4 @@
-var CACHE = "duffliders-bar-3";
+var CACHE = "duffliders-bar-4";
 var FILES = [
   "./",
   "./index.html",

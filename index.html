@@ -218,6 +218,18 @@
             <pre class="machine-log" id="machine-log"></pre>
           </section>
 
+          <section class="panel" id="backup-panel">
+            <h3>Back up and restore</h3>
+            <p class="help">One file holds the words, look, drinks, bottles, PIN, machine options, and your photo. Save one before flashing the MyBar, then restore it on the board's own page (http://mybar.local) or on another iPad.</p>
+            <div class="backup-actions">
+              <button type="button" class="btn" id="backup-save">Save a backup</button>
+              <label class="btn secondary" for="restore-file">Restore a backup</label>
+              <input id="restore-file" type="file" accept=".json,application/json" hidden>
+            </div>
+            <p class="help backup-status" id="backup-status" aria-live="polite"></p>
+            <a class="tiny backup-link" id="backup-link" hidden>Download the backup</a>
+          </section>
+
           <section class="panel">
             <h3>On the iPad</h3>
             <p class="help">Safari → Share → Add to Home Screen. Open the icon so the bar fills the screen. A one-file copy lives at <span id="single-path">single/duffliders-mybar.html</span>. Details are in the README, including what file:// cannot do.</p>
@@ -235,6 +247,19 @@
         <div class="sheet-actions">
           <button type="button" class="btn secondary" id="confirm-no">Not this one</button>
           <button type="button" class="btn" id="confirm-yes">Pour it</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet" id="restore-layer" hidden>
+      <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="restore-title">
+        <p class="kicker">Restore a backup</p>
+        <h3 id="restore-title">Replace this setup?</h3>
+        <p class="restore-warn">This replaces your current drinks, bottles and settings.</p>
+        <ul class="ing-list" id="restore-list"></ul>
+        <div class="sheet-actions">
+          <button type="button" class="btn secondary" id="restore-no">Keep what I have</button>
+          <button type="button" class="btn" id="restore-yes">Replace it</button>
         </div>
       </div>
     </div>
