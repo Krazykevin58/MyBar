@@ -55,7 +55,7 @@ Tap the gear.
   Hoedown Mule | vodka 1.5, ginger beer 4, lime juice 0.75, mint *
   ```
 
-- **Bottles:** eight rows by default, Pump 1 through Pump 8 (motors 0 through 7). Vodka, tequila, light rum, bourbon, triple sec, lime juice, cranberry juice, simple syrup. Stock firmware 1.96 has no separate 8-pump program; it always builds nine driver slots, and this build leaves the ninth off unless you raise Pumps in settings. A line ending in `*` is poured by hand (“top with ginger beer”). Drinks that need a bottle you do not have are grey, unless you turn off “Show drinks that are missing a bottle.”
+- **Bottles:** eight rows by default, Pump 1 through Pump 8 (motors 0 through 7). Vodka, tequila, light rum, bourbon, triple sec, lime juice, cranberry juice, simple syrup. Stock firmware 1.96 has no separate 8-pump program; it always builds nine driver slots, and this build leaves the ninth off unless you raise Pumps in settings. A line ending in `*` is poured by hand. Put the ounces before the star and the menu shows them: `top with ginger beer 4 *` reads “top with 4 oz ginger beer”. A `splash grenadine *` step reads “a splash of grenadine (about ¼ oz)”. In the drink cards, the ounces box works for by-hand steps too. Drinks that need a bottle you do not have are grey, unless you turn off “Show drinks that are missing a bottle.”
 - **Ask before pouring** is on. Turn it off if you want one tap.
 - **Machine** is practice unless you explicitly pick Live Bluetooth. The command log shows the strings from [CONTROL.md](CONTROL.md). Milliseconds per ounce defaults to 10000 and is a guess, not a firmware value. Measure a pump before you trust it.
 
@@ -64,7 +64,7 @@ Reset the whole party setup is at the bottom of Settings. It clears words, menu,
 ## Shots and mocktails
 
 - **Shots:** the drinks screen has tabs: Everything, Cocktails, Mocktails, Shots. Every named bottle gets a Shots card with **Single** (1 ½ oz) and **Double** (3 oz). A shot goes through the same confirm and pour screens as a drink. After any pour, **Add a shot** jumps to the Shots tab, so a guest can top a vodka drink with something else.
-- **Mocktails:** five alcohol-free drinks ship with the menu: Ranch Hand Mule, Cranberry Kicker, Dusty Trail Limeade, Sundown Sipper, Cowpoke Shirley Temple. They pump only lime juice, cranberry juice, and simple syrup; the fizz (ginger beer, soda water, ginger ale, orange juice) is poured by hand. A drink gets the "Mocktail · no alcohol" badge only when every ingredient is something known to be alcohol-free, so drinks you add are sorted the same way. Unknown ingredients keep a drink off the mocktail list.
+- **Mocktails:** five alcohol-free drinks ship with the menu: Ranch Hand Mule, Cranberry Kicker, Dusty Trail Limeade, Sundown Sipper, Cowpoke Shirley Temple. They pump only lime juice, cranberry juice, and simple syrup; the fizz is poured by hand, with an amount: 5 oz ginger beer, 3 oz ginger beer, 4 oz soda water, 3 oz orange juice, 5 oz ginger ale plus a splash of grenadine. A drink gets the "Mocktail · no alcohol" badge only when every ingredient is something known to be alcohol-free, so drinks you add are sorted the same way. Unknown ingredients keep a drink off the mocktail list.
 
 ## Back up and restore
 
@@ -95,7 +95,9 @@ Settings → Photo still replaces it with any picture from the iPad library. “
 
 Demo bottles, all marked Demo: bourbon, rye, vodka, spiced rum, cranberry juice, orange juice, ginger beer, lime juice, simple syrup.
 
-The starter menu fits those eight bottles: Margarita, Cosmopolitan, Daiquiri, Whiskey Sour, Cape Codder, a lime Lemon Drop, and Sea Breeze, Moscow Mule, Tequila Sunrise, and Rum and Coke with a “top with” step for grapefruit, ginger beer, orange juice, or cola. The settings PIN is still 1212 until you change it.
+The starter menu fits those eight bottles: Margarita, Cosmopolitan, Daiquiri, Whiskey Sour, Cape Codder, a lime Lemon Drop, and Sea Breeze, Moscow Mule, Tequila Sunrise, and Rum and Coke with a measured “top with” step (1 ½ oz grapefruit, 4 oz ginger beer, 2 oz orange juice, 4 oz cola). Toppers are sized so a 12 oz tall glass with ice does not overflow.
+
+Menus saved before the toppers had amounts get the new wording on the next load, but only for built-in drinks that were never edited. A drink you changed keeps your version. The settings PIN is still 1212 until you change it.
 
 ## Practice pour
 
