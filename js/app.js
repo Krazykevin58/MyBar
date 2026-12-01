@@ -56,16 +56,31 @@
     "Daiquiri | light rum 2, lime juice 1, simple syrup 0.75 || ice >> lime wedge",
     "Whiskey Sour | bourbon 2, lime juice 1, simple syrup 0.75 || ice in a rocks glass >> cherry, orange slice",
     "Cape Codder | vodka 1.5, cranberry juice 4 || ice in a tall glass >> lime wedge",
-    "Sea Breeze | vodka 1.5, cranberry juice 3, top with grapefruit juice * || ice in a tall glass >> lime wedge",
+    "Sea Breeze | vodka 1.5, cranberry juice 3, top with grapefruit juice 1.5 * || ice in a tall glass >> lime wedge",
     "Lemon Drop | vodka 2, triple sec 0.5, lime juice 0.75, simple syrup 0.5 || sugar the rim, chilled glass >> lime wedge",
-    "Moscow Mule | vodka 1.5, lime juice 0.5, top with ginger beer * || ice in a tall glass >> lime wedge",
-    "Tequila Sunrise | tequila 2, cranberry juice 3, top with orange juice * || ice >> splash grenadine, cherry",
-    "Rum and Coke | light rum 2, lime juice 0.25, top with cola * || ice in a tall glass >> lime wedge"
+    "Moscow Mule | vodka 1.5, lime juice 0.5, top with ginger beer 4 * || ice in a tall glass >> lime wedge",
+    "Tequila Sunrise | tequila 2, cranberry juice 3, top with orange juice 2 * || ice >> a splash of grenadine (about ¼ oz), cherry",
+    "Rum and Coke | light rum 2, lime juice 0.25, top with cola 4 * || ice in a tall glass >> lime wedge"
   ].join("\n");
 
   /* Alcohol-free drinks. Everything pumped here is on the default bottles
      (lime juice, cranberry juice, simple syrup); the fizzy part is poured by hand. */
   var MOCKTAIL_LINES = [
+    "Ranch Hand Mule | lime juice 0.75, simple syrup 0.25, top with ginger beer 5 * || ice in a tall glass >> lime wedge, mint sprig",
+    "Cranberry Kicker | cranberry juice 3, lime juice 0.5, top with ginger beer 3 * || ice in a tall glass >> lime wedge",
+    "Dusty Trail Limeade | lime juice 1.5, simple syrup 1.25, top with soda water 4 * || ice in a tall glass >> lime wheel",
+    "Sundown Sipper | cranberry juice 2, lime juice 0.25, top with orange juice 3 * || ice in a tall glass >> orange slice, cherry",
+    "Cowpoke Shirley Temple | lime juice 0.25, top with ginger ale 5 *, splash grenadine * || ice in a tall glass >> cherries"
+  ].join("\n");
+
+  /* Built-in recipes as they shipped before the hand-poured steps had amounts.
+     A saved drink that still matches one of these exactly was never edited, so it
+     is swapped for the new wording. Anything Kevin changed is left alone. */
+  var LEGACY_LINES = [
+    "Sea Breeze | vodka 1.5, cranberry juice 3, top with grapefruit juice * || ice in a tall glass >> lime wedge",
+    "Moscow Mule | vodka 1.5, lime juice 0.5, top with ginger beer * || ice in a tall glass >> lime wedge",
+    "Tequila Sunrise | tequila 2, cranberry juice 3, top with orange juice * || ice >> splash grenadine, cherry",
+    "Rum and Coke | light rum 2, lime juice 0.25, top with cola * || ice in a tall glass >> lime wedge",
     "Ranch Hand Mule | lime juice 0.75, simple syrup 0.25, top with ginger beer * || ice in a tall glass >> lime wedge, mint sprig",
     "Cranberry Kicker | cranberry juice 3, lime juice 0.5, top with ginger beer * || ice in a tall glass >> lime wedge",
     "Dusty Trail Limeade | lime juice 1.5, simple syrup 1.25, top with soda water * || ice in a tall glass >> lime wheel",
@@ -93,6 +108,26 @@
       list.push(drink);
     });
     return list;
+  }
+
+  function upgradeBuiltIns(drinks) {
+    var oldByName = {};
+    DuffRecipes.parseDrinkLines(LEGACY_LINES).drinks.forEach(function (drink) {
+      oldByName[DuffRecipes.norm(drink.name)] = DuffRecipes.formatDrinkLines([drink]);
+    });
+    var newByName = {};
+    starterDrinks().forEach(function (drink) { newByName[DuffRecipes.norm(drink.name)] = drink; });
+    var changed = 0;
+    var next = drinks.map(function (drink) {
+      var key = DuffRecipes.norm(drink && drink.name);
+      if (!oldByName[key] || !newByName[key]) return drink;
+      if (DuffRecipes.formatDrinkLines([drink]) !== oldByName[key]) return drink;
+      var fresh = clone(newByName[key]);
+      fresh.id = drink.id || fresh.id;
+      changed++;
+      return fresh;
+    });
+    return { drinks: next, changed: changed };
   }
 
   var state = loadState();
@@ -158,6 +193,11 @@
         next.needsSave = true;
       }
       next.mocktailsSeeded = true;
+      var upgraded = upgradeBuiltIns(next.drinks);
+      if (upgraded.changed) {
+        next.drinks = upgraded.drinks;
+        next.needsSave = true;
+      }
       if (typeof next.showFinish !== "boolean") next.showFinish = true;
       next.machineLog = Array.isArray(saved.machineLog) ? saved.machineLog.slice(-40) : [];
       if (!/^\d{4,6}$/.test(String(next.pin || ""))) next.pin = "1212";
@@ -318,7 +358,7 @@
     (row.drink.ingredients || []).forEach(function (ing) {
       var bit = document.createElement("span");
       bit.className = "ing-bit";
-      bit.textContent = ing.manual ? ing.name : ing.name + " " + formatOz(ing.oz);
+      bit.textContent = ing.manual ? handText(ing) : ing.name + " " + formatOz(ing.oz);
       recipe.appendChild(bit);
     });
     button.append(name, recipe);
@@ -422,9 +462,18 @@
 
   function recipeLine(drink) {
     return (drink.ingredients || []).map(function (ing) {
-      if (ing.manual) return ing.name;
+      if (ing.manual) return handText(ing);
       return ing.name + " " + formatOz(ing.oz);
     }).join(" · ");
+  }
+
+  function handText(ing) {
+    return DuffRecipes.handStepText(ing, formatOz);
+  }
+
+  function sentence(text) {
+    text = String(text || "");
+    return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
   function formatOz(oz) {
@@ -497,7 +546,7 @@
     });
     row.plan.manual.forEach(function (ing) {
       var li = document.createElement("li");
-      li.textContent = "You add the " + ing.name;
+      li.textContent = "You add: " + sentence(handText(ing));
       list.appendChild(li);
     });
     $("confirm-yes").onclick = function () {
@@ -540,7 +589,7 @@
     });
     row.plan.manual.forEach(function (ing) {
       var li = document.createElement("li");
-      li.textContent = "You add the " + ing.name;
+      li.textContent = "You add: " + sentence(handText(ing));
       list.appendChild(li);
     });
     setFill(0);
@@ -606,7 +655,7 @@
     }, Promise.resolve("go")).then(function (status) {
       if (status !== "go" || signal.aborted) return "stop";
       if (plan.manual.length) {
-        $("pour-step").textContent = "Your turn: " + plan.manual.map(function (ing) { return ing.name; }).join(", ");
+        $("pour-step").textContent = "Your turn: " + plan.manual.map(function (ing) { return handText(ing); }).join(", ");
         return wait(prefersReduced() ? 200 : 800, signal).then(function () {
           if (state.machineMode !== "simulated") $("pour-step").textContent = "Waiting for the board to finish.";
           return "done";
@@ -631,7 +680,8 @@
       if (tip && tips.indexOf(tip) < 0) tips.push(tip);
     });
     (row.plan.manual || []).forEach(function (ing) {
-      if (ing.name && tips.indexOf(ing.name) < 0) tips.push(ing.name);
+      var text = sentence(handText(ing));
+      if (ing.name && tips.indexOf(text) < 0) tips.push(text);
     });
     return tips;
   }
@@ -783,8 +833,8 @@
         oz.type = "number";
         oz.min = "0";
         oz.step = "0.25";
-        oz.value = ing.manual ? "" : String(ing.oz);
-        oz.disabled = !!ing.manual;
+        oz.value = ing.manual && !(Number(ing.oz) > 0) ? "" : String(ing.oz);
+        if (ing.manual) oz.placeholder = "oz";
         oz.setAttribute("aria-label", "Ounces");
         oz.addEventListener("input", function () { ing.oz = Number(oz.value); syncFromCards(); });
         var manual = document.createElement("label");
@@ -794,7 +844,7 @@
         boxIn.checked = !!ing.manual;
         boxIn.addEventListener("change", function () {
           ing.manual = boxIn.checked;
-          if (ing.manual) ing.oz = 0;
+          if (ing.manual && !(Number(ing.oz) > 0)) ing.oz = 0;
           syncFromCards();
           renderEditors();
         });

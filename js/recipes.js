@@ -68,7 +68,8 @@
           var iname = (match && match[1] ? match[1] : token).trim();
           if (!iname) return;
           if (manual) {
-            ingredients.push({ name: iname, oz: 0, manual: true });
+            // A hand-poured step may carry an amount: "top with ginger beer 4 *".
+            ingredients.push({ name: iname, oz: match && match[2] ? Number(match[2]) : 0, manual: true });
             return;
           }
           if (!match || !match[2]) {
@@ -86,7 +87,7 @@
   function formatDrinkLines(drinks) {
     return (drinks || []).map(function (drink) {
       var parts = (drink.ingredients || []).map(function (ing) {
-        if (ing.manual) return ing.name + " *";
+        if (ing.manual) return ing.name + (Number(ing.oz) > 0 ? " " + trimNum(ing.oz) : "") + " *";
         return ing.name + " " + trimNum(ing.oz);
       });
       var line = drink.name + " | " + parts.join(", ");
@@ -191,6 +192,24 @@
     return list.every(function (ing) { return ing && isSoftIngredient(ing.name); });
   }
 
+  /* Words for a hand-poured step, with its amount when it has one.
+     "top with ginger beer" + 4 -> "top with 4 oz ginger beer"
+     "splash grenadine"         -> "a splash of grenadine (about ¼ oz)" */
+  function handStepText(ing, formatOz) {
+    var name = String((ing && ing.name) || "").trim();
+    var oz = Number(ing && ing.oz);
+    var fmt = formatOz || function (n) { return trimNum(n) + " oz"; };
+    var splash = name.match(/^(?:a\s+)?splash(?:\s+of)?\s+(.+)$/i);
+    if (splash && !(oz > 0)) {
+      var what = splash[1].replace(/\s*\(about[^)]*\)\s*$/i, "");
+      return "a splash of " + what + " (about ¼ oz)";
+    }
+    if (!(oz > 0)) return name;
+    var top = name.match(/^(top(?:\s+it)?(?:\s+off)?\s+with)\s+(.+)$/i);
+    if (top) return top[1] + " " + fmt(oz) + " " + top[2];
+    return fmt(oz) + " " + name;
+  }
+
   function _selfTest() {
     function eq(a, b, msg) {
       if (a !== b) throw new Error((msg || "assert") + ": " + JSON.stringify(a) + " !== " + JSON.stringify(b));
@@ -236,6 +255,15 @@
     eq(isMocktail(mocks[4]), false, "shandy");
     eq(isMocktail(mocks[5]), false, "unknown ingredient");
     eq(isMocktail(mocks[6]), true, "shirley temple");
+    var topped = parseDrinkLines("Mule | vodka 1.5, top with ginger beer 4 *, splash grenadine *, mint *").drinks[0];
+    eq(topped.ingredients[1].oz, 4, "top amount parsed");
+    eq(topped.ingredients[1].manual, true);
+    eq(topped.ingredients[1].name, "top with ginger beer");
+    eq(formatDrinkLines([topped]), "Mule | vodka 1.5, top with ginger beer 4 *, splash grenadine *, mint *");
+    eq(handStepText(topped.ingredients[1]), "top with 4 oz ginger beer");
+    eq(handStepText(topped.ingredients[2]), "a splash of grenadine (about ¼ oz)");
+    eq(handStepText(topped.ingredients[3]), "mint");
+    eq(planDrink(topped, [{ motor: 0, name: "Vodka" }], 10000).steps.length, 1, "hand steps are not pumped");
     var bad = parseDrinkLines("Nope | vodka");
     if (!bad.errors.length) throw new Error("missing amount should error");
     return "ok";
@@ -248,6 +276,7 @@
     formatDrinkLines: formatDrinkLines,
     planDrink: planDrink,
     isMocktail: isMocktail,
+    handStepText: handStepText,
     isSoftIngredient: isSoftIngredient,
     _selfTest: _selfTest
   };
