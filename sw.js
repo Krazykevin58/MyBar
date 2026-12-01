@@ -1,4 +1,4 @@
-var CACHE = "duffliders-bar-2";
+var CACHE = "duffliders-bar-3";
 var FILES = [
   "./",
   "./index.html",
@@ -17,7 +17,8 @@ var FILES = [
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) {
-    return cache.addAll(FILES);
+    // cache: "reload" skips the browser's HTTP cache so a new version gets fresh files.
+    return cache.addAll(FILES.map(function (file) { return new Request(file, { cache: "reload" }); }));
   }).then(function () { return self.skipWaiting(); }));
 });
 
