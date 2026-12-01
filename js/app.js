@@ -47,7 +47,8 @@
       { motor: 7, name: "Simple syrup", demo: true }
     ],
     drinks: null,
-    mocktailsSeeded: true
+    mocktailsSeeded: true,
+    sizeMode: "ask"
   };
 
   var STARTER_LINES = [
@@ -100,6 +101,14 @@
     { key: "shots", label: "Shots" }
   ];
   var menuFilter = "all";
+
+  /* Short and Tall. The menu recipes are Tall: about 7 ½ oz of liquid for a
+     12 oz highball with ice. Short is 60% of everything for an 8 oz rocks glass
+     with ice (at most about 4 ½ oz of liquid). Splashes and garnishes stay as they are. */
+  var SIZES = {
+    "short": { key: "short", label: "Short", glass: "rocks glass", glassNote: "Rocks glass · about 8 oz", factor: 0.6 },
+    "tall": { key: "tall", label: "Tall", glass: "tall glass", glassNote: "Highball · about 12 oz", factor: 1 }
+  };
 
   function starterDrinks() {
     var list = DuffRecipes.parseDrinkLines(STARTER_LINES).drinks;
@@ -199,6 +208,7 @@
         next.needsSave = true;
       }
       if (typeof next.showFinish !== "boolean") next.showFinish = true;
+      if (["ask", "tall", "short"].indexOf(next.sizeMode) < 0) next.sizeMode = "ask";
       next.machineLog = Array.isArray(saved.machineLog) ? saved.machineLog.slice(-40) : [];
       if (!/^\d{4,6}$/.test(String(next.pin || ""))) next.pin = "1212";
       return next;
@@ -368,7 +378,7 @@
       miss.textContent = row.plan.missing.length ? "Needs " + row.plan.missing.join(" and ") : "Add an ingredient with an amount";
       button.appendChild(miss);
     }
-    button.addEventListener("click", function () { chooseDrink(row); });
+    button.addEventListener("click", function () { pickSize(row); });
     return button;
   }
 
@@ -492,6 +502,91 @@
     return body + " oz";
   }
 
+  function quarterOz(oz) {
+    return Math.max(0.25, Math.round(Number(oz) * 4) / 4);
+  }
+
+  function showOz(oz) {
+    return formatOz(quarterOz(oz));
+  }
+
+  function glassify(steps, size) {
+    var label = SIZES[size].glass;
+    var mentioned = false;
+    var out = (steps || []).map(function (tip) {
+      var next = String(tip)
+        .replace(/\b(?:tall|rocks|highball|short|wine|martini|collins|old fashioned)\s+glass\b/gi, label)
+        .replace(/\bcoupe\b/gi, label)
+        .replace(/\bchilled glass\b/gi, "chilled " + label);
+      if (next.indexOf(label) >= 0) mentioned = true;
+      return next;
+    });
+    return { steps: out, mentioned: mentioned };
+  }
+
+  /* A copy of a menu drink at one size. Pumped amounts scale exactly; the
+     amounts a person pours by hand round to the nearest ¼ oz. */
+  function sizedRow(row, sizeKey) {
+    var size = SIZES[sizeKey] || SIZES.tall;
+    var drink = clone(row.drink);
+    drink.baseName = row.drink.name;
+    drink.size = size.key;
+    drink.name = row.drink.name + " · " + size.label;
+    drink.ingredients = (drink.ingredients || []).map(function (ing) {
+      var next = clone(ing);
+      var oz = Number(ing.oz);
+      if (oz > 0 && size.factor !== 1) {
+        next.oz = ing.manual ? quarterOz(oz * size.factor) : Math.round(oz * size.factor * 1000) / 1000;
+      }
+      return next;
+    });
+    var before = glassify(drink.before, size.key);
+    drink.before = before.mentioned ? before.steps : ["Use a " + size.glass].concat(before.steps);
+    drink.after = glassify(drink.after || drink.finish || [], size.key).steps;
+    return { drink: drink, plan: DuffRecipes.planDrink(drink, state.bottles, state.msPerOz), mocktail: row.mocktail, size: size.key };
+  }
+
+  function sizeTotal(row, sizeKey) {
+    var factor = (SIZES[sizeKey] || SIZES.tall).factor;
+    var total = 0;
+    (row.drink.ingredients || []).forEach(function (ing) {
+      if (Number(ing.oz) > 0) total += Number(ing.oz) * factor;
+    });
+    return total;
+  }
+
+  function pickSize(row) {
+    if (!row.plan.ok) {
+      chooseDrink(row);
+      return;
+    }
+    if (state.sizeMode === "tall" || state.sizeMode === "short") {
+      chooseDrink(sizedRow(row, state.sizeMode));
+      return;
+    }
+    $("size-name").textContent = row.drink.name;
+    ["short", "tall"].forEach(function (key) {
+      var button = $("size-" + key);
+      button.querySelector(".size-note").textContent = SIZES[key].glassNote;
+      button.querySelector(".size-amount").textContent = "about " + showOz(sizeTotal(row, key)) + " of drink";
+      button.onclick = function (event) {
+        event.stopPropagation();
+        closeSize();
+        chooseDrink(sizedRow(row, key));
+      };
+    });
+    var layer = $("size-layer");
+    layer.hidden = false;
+    layer.classList.add("is-on");
+  }
+
+  function closeSize() {
+    var layer = $("size-layer");
+    if (!layer) return;
+    layer.classList.remove("is-on");
+    layer.hidden = true;
+  }
+
   function chooseDrink(row) {
     if (!row.plan.ok) {
       showToast(row.plan.missing.length ? "That one needs " + row.plan.missing.join(" and ") + "." : "That drink has nothing for the pumps.");
@@ -541,7 +636,7 @@
     list.replaceChildren();
     row.plan.steps.forEach(function (step) {
       var li = document.createElement("li");
-      li.textContent = step.name + " · " + formatOz(step.oz) + " · pump " + step.pump;
+      li.textContent = step.name + " · " + showOz(step.oz) + " · pump " + step.pump;
       list.appendChild(li);
     });
     row.plan.manual.forEach(function (ing) {
@@ -581,7 +676,7 @@
       var li = document.createElement("li");
       li.dataset.index = String(index);
       var left = document.createElement("span");
-      left.textContent = step.name;
+      left.textContent = step.name + " " + showOz(step.oz);
       var right = document.createElement("span");
       right.textContent = "pump " + step.pump + (state.showCommand ? " · " + step.motor + "-f-" + step.ms : "");
       li.append(left, right);
@@ -771,6 +866,7 @@
     $("set-show-all").checked = !!state.showUnmakeable;
     $("set-confirm").checked = !!state.confirmPour;
     $("set-finish").checked = state.showFinish !== false;
+    $("set-size").value = state.sizeMode || "ask";
     $("set-lock").value = state.lockMode;
     $("set-pin").value = state.pin;
     $("set-ms").value = state.msPerOz;
@@ -1112,6 +1208,10 @@
     });
     $("set-finish").addEventListener("change", function () {
       state.showFinish = $("set-finish").checked;
+      saveState();
+    });
+    $("set-size").addEventListener("change", function () {
+      state.sizeMode = $("set-size").value;
       saveState();
     });
     $("set-lock").addEventListener("change", function () {
@@ -1749,6 +1849,10 @@
     });
     $("finish-card").addEventListener("click", hideFinishCard);
     $("prep-no").addEventListener("click", closePrep);
+    $("size-no").addEventListener("click", closeSize);
+    $("size-layer").addEventListener("click", function (event) {
+      if (event.target === $("size-layer")) closeSize();
+    });
     $("prep-card").addEventListener("click", function (event) {
       if (event.target === $("prep-card")) closePrep();
     });
@@ -1771,6 +1875,7 @@
         closeConfirm();
         closePin();
         closeRestore();
+        closeSize();
       }
     });
   }
