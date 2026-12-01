@@ -46,7 +46,8 @@
       { motor: 6, name: "Cranberry juice", demo: true },
       { motor: 7, name: "Simple syrup", demo: true }
     ],
-    drinks: null
+    drinks: null,
+    mocktailsSeeded: true
   };
 
   var STARTER_LINES = [
@@ -62,7 +63,43 @@
     "Rum and Coke | light rum 2, lime juice 0.25, top with cola * || ice in a tall glass >> lime wedge"
   ].join("\n");
 
+  /* Alcohol-free drinks. Everything pumped here is on the default bottles
+     (lime juice, cranberry juice, simple syrup); the fizzy part is poured by hand. */
+  var MOCKTAIL_LINES = [
+    "Ranch Hand Mule | lime juice 0.75, simple syrup 0.25, top with ginger beer * || ice in a tall glass >> lime wedge, mint sprig",
+    "Cranberry Kicker | cranberry juice 3, lime juice 0.5, top with ginger beer * || ice in a tall glass >> lime wedge",
+    "Dusty Trail Limeade | lime juice 1.5, simple syrup 1.25, top with soda water * || ice in a tall glass >> lime wheel",
+    "Sundown Sipper | cranberry juice 2, lime juice 0.25, top with orange juice * || ice in a tall glass >> orange slice, cherry",
+    "Cowpoke Shirley Temple | lime juice 0.25, top with ginger ale *, splash grenadine * || ice in a tall glass >> cherries"
+  ].join("\n");
+
+  /* Plain shots from any bottle. Standard US pour sizes. */
+  var SHOTS = [
+    { key: "single", label: "Single", oz: 1.5 },
+    { key: "double", label: "Double", oz: 3 }
+  ];
+  var MENU_FILTERS = [
+    { key: "all", label: "Everything" },
+    { key: "cocktails", label: "Cocktails" },
+    { key: "mocktails", label: "Mocktails" },
+    { key: "shots", label: "Shots" }
+  ];
+  var menuFilter = "all";
+
+  function starterDrinks() {
+    var list = DuffRecipes.parseDrinkLines(STARTER_LINES).drinks;
+    DuffRecipes.parseDrinkLines(MOCKTAIL_LINES).drinks.forEach(function (drink, i) {
+      drink.id = "mocktail-" + i;
+      list.push(drink);
+    });
+    return list;
+  }
+
   var state = loadState();
+  if (state.needsSave) {
+    delete state.needsSave;
+    saveState();
+  }
   var photoUrl = "";
   var defaultPoster = (function () {
     var img = document.getElementById("poster-img");
@@ -89,7 +126,7 @@
 
   function loadState() {
     var base = clone(DEFAULTS);
-    base.drinks = DuffRecipes.parseDrinkLines(STARTER_LINES).drinks;
+    base.drinks = starterDrinks();
     try {
       var raw = localStorage.getItem(KEY);
       if (!raw) return base;
@@ -107,6 +144,15 @@
         if (!Array.isArray(drink.after)) drink.after = Array.isArray(drink.finish) ? drink.finish.slice() : [];
         return drink;
       });
+      if (Array.isArray(saved.drinks) && saved.drinks.length && !saved.mocktailsSeeded) {
+        // Menus saved before the mocktails existed get them once. Deleting one later sticks.
+        var have = next.drinks.map(function (drink) { return DuffRecipes.norm(drink.name); });
+        starterDrinks().filter(function (drink) { return /^mocktail-/.test(drink.id); }).forEach(function (drink) {
+          if (have.indexOf(DuffRecipes.norm(drink.name)) < 0) next.drinks.push(drink);
+        });
+        next.needsSave = true;
+      }
+      next.mocktailsSeeded = true;
       if (typeof next.showFinish !== "boolean") next.showFinish = true;
       next.machineLog = Array.isArray(saved.machineLog) ? saved.machineLog.slice(-40) : [];
       if (!/^\d{4,6}$/.test(String(next.pin || ""))) next.pin = "1212";
@@ -208,10 +254,135 @@
     });
   }
 
+  function renderMenuTabs() {
+    var row = $("menu-tabs");
+    if (!row) return;
+    row.replaceChildren();
+    MENU_FILTERS.forEach(function (item) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "menu-tab" + (menuFilter === item.key ? " is-on" : "");
+      button.textContent = item.label;
+      button.setAttribute("aria-pressed", menuFilter === item.key ? "true" : "false");
+      button.addEventListener("click", function () {
+        menuFilter = item.key;
+        renderDrinks();
+        var scroller = document.scrollingElement || document.documentElement;
+        if (scroller) scroller.scrollTop = 0;
+      });
+      row.appendChild(button);
+    });
+  }
+
+  function sectionHead(grid, title, note) {
+    var head = document.createElement("div");
+    head.className = "menu-section";
+    var h = document.createElement("h3");
+    h.textContent = title;
+    head.appendChild(h);
+    if (note) {
+      var p = document.createElement("p");
+      p.textContent = note;
+      head.appendChild(p);
+    }
+    grid.appendChild(head);
+  }
+
+  function emptyNote(grid, text) {
+    var empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = text;
+    grid.appendChild(empty);
+  }
+
+  function drinkCard(row) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "drink" + (row.plan.ok ? "" : " is-out") + (row.mocktail ? " is-mocktail" : "");
+    if (row.mocktail) {
+      var badge = document.createElement("span");
+      badge.className = "drink-badge";
+      badge.textContent = "Mocktail · no alcohol";
+      button.appendChild(badge);
+    }
+    var name = document.createElement("span");
+    name.className = "drink-name";
+    name.textContent = row.drink.name;
+    var recipe = document.createElement("span");
+    recipe.className = "drink-recipe";
+    (row.drink.ingredients || []).forEach(function (ing) {
+      var bit = document.createElement("span");
+      bit.className = "ing-bit";
+      bit.textContent = ing.manual ? ing.name : ing.name + " " + formatOz(ing.oz);
+      recipe.appendChild(bit);
+    });
+    button.append(name, recipe);
+    if (!row.plan.ok) {
+      var miss = document.createElement("span");
+      miss.className = "drink-missing";
+      miss.textContent = row.plan.missing.length ? "Needs " + row.plan.missing.join(" and ") : "Add an ingredient with an amount";
+      button.appendChild(miss);
+    }
+    button.addEventListener("click", function () { chooseDrink(row); });
+    return button;
+  }
+
+  function shotBottles() {
+    var seen = [];
+    return state.bottles.filter(function (bottle) {
+      var key = DuffRecipes.norm(bottle.name);
+      if (!key || seen.indexOf(key) >= 0) return false;
+      seen.push(key);
+      return true;
+    });
+  }
+
+  function shotRow(bottle, size) {
+    var drink = {
+      id: "shot-" + bottle.motor + "-" + size.key,
+      name: bottle.name + " · " + size.label.toLowerCase() + " shot",
+      ingredients: [{ name: bottle.name, oz: size.oz, manual: false }],
+      before: [],
+      after: [],
+      shot: true
+    };
+    return { drink: drink, plan: DuffRecipes.planDrink(drink, state.bottles, state.msPerOz), shot: true };
+  }
+
+  function shotCard(bottle) {
+    var card = document.createElement("div");
+    card.className = "drink shot-card";
+    var name = document.createElement("span");
+    name.className = "drink-name";
+    name.textContent = bottle.name;
+    var meta = document.createElement("span");
+    meta.className = "drink-recipe";
+    meta.textContent = "Pump " + (bottle.motor + 1) + (DuffRecipes.isSoftIngredient(bottle.name) ? " · no alcohol" : "");
+    var buttons = document.createElement("div");
+    buttons.className = "shot-buttons";
+    SHOTS.forEach(function (size) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "shot-btn shot-" + size.key;
+      button.setAttribute("aria-label", size.label + " shot of " + bottle.name + ", " + formatOz(size.oz));
+      var big = document.createElement("strong");
+      big.textContent = size.label;
+      var small = document.createElement("small");
+      small.textContent = formatOz(size.oz);
+      button.append(big, small);
+      button.addEventListener("click", function () { chooseDrink(shotRow(bottle, size)); });
+      buttons.appendChild(button);
+    });
+    card.append(name, meta, buttons);
+    return card;
+  }
+
   function renderDrinks() {
     var grid = $("drink-grid");
     grid.replaceChildren();
+    renderMenuTabs();
     var rows = plans();
+    rows.forEach(function (row) { row.mocktail = DuffRecipes.isMocktail(row.drink); });
     var shown = rows.filter(function (row) {
       return state.showUnmakeable || row.plan.ok;
     });
@@ -221,38 +392,27 @@
     var banner = $("demo-banner");
     banner.hidden = !anyDemo;
     banner.textContent = "Demo bottle set. These pumps are pretend until the MyBar is on the bench. Practice mode will not run a motor.";
-    if (!shown.length) {
-      var empty = document.createElement("p");
-      empty.className = "empty";
-      empty.textContent = "Nothing on the menu matches the bottles. Add a bottle in settings, or show every drink.";
-      grid.appendChild(empty);
-      return;
+    var cocktails = shown.filter(function (row) { return !row.mocktail; });
+    var mocktails = shown.filter(function (row) { return row.mocktail; });
+    var all = menuFilter === "all";
+    grid.dataset.filter = menuFilter;
+
+    if (all || menuFilter === "cocktails") {
+      if (all) sectionHead(grid, "Cocktails");
+      if (cocktails.length) cocktails.forEach(function (row) { grid.appendChild(drinkCard(row)); });
+      else emptyNote(grid, "Nothing on the menu matches the bottles. Add a bottle in settings, or show every drink.");
     }
-    shown.forEach(function (row) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.className = "drink" + (row.plan.ok ? "" : " is-out");
-      var name = document.createElement("span");
-      name.className = "drink-name";
-      name.textContent = row.drink.name;
-      var recipe = document.createElement("span");
-      recipe.className = "drink-recipe";
-      (row.drink.ingredients || []).forEach(function (ing) {
-        var bit = document.createElement("span");
-        bit.className = "ing-bit";
-        bit.textContent = ing.manual ? ing.name : ing.name + " " + formatOz(ing.oz);
-        recipe.appendChild(bit);
-      });
-      button.append(name, recipe);
-      if (!row.plan.ok) {
-        var miss = document.createElement("span");
-        miss.className = "drink-missing";
-        miss.textContent = row.plan.missing.length ? "Needs " + row.plan.missing.join(" and ") : "Add an ingredient with an amount";
-        button.appendChild(miss);
-      }
-      button.addEventListener("click", function () { chooseDrink(row); });
-      grid.appendChild(button);
-    });
+    if (all || menuFilter === "mocktails") {
+      sectionHead(grid, "Mocktails", "No alcohol. The fizz goes in by hand.");
+      if (mocktails.length) mocktails.forEach(function (row) { grid.appendChild(drinkCard(row)); });
+      else emptyNote(grid, "No mocktails ready with these bottles. Lime juice, cranberry juice, or simple syrup on a pump opens them up.");
+    }
+    if (all || menuFilter === "shots") {
+      sectionHead(grid, "Shots", "A single is " + formatOz(SHOTS[0].oz) + ", a double is " + formatOz(SHOTS[1].oz) + ". Pour one on its own or on top of a drink you just made.");
+      var bottles = shotBottles();
+      if (bottles.length) bottles.forEach(function (bottle) { grid.appendChild(shotCard(bottle)); });
+      else emptyNote(grid, "No bottles are set up yet. Name a pump in settings.");
+    }
   }
 
   function recipeLine(drink) {
@@ -360,6 +520,7 @@
     $("pour-cancel").hidden = false;
     $("pour-again").hidden = true;
     $("pour-home").hidden = true;
+    $("pour-shot").hidden = true;
     var list = $("pour-list");
     list.replaceChildren();
     row.plan.steps.forEach(function (step, index) {
@@ -502,6 +663,7 @@
     $("pour-cancel").hidden = true;
     $("pour-again").hidden = false;
     $("pour-home").hidden = false;
+    $("pour-shot").hidden = !shotBottles().length;
     setFill(1);
     renderWelcome();
     if (row) showFinishCard(row);
@@ -1220,6 +1382,7 @@
 
   function bindNav() {
     $("welcome-go").addEventListener("click", function () {
+      menuFilter = "all";
       renderDrinks();
       showScreen("screen-drinks");
     });
@@ -1252,6 +1415,14 @@
       renderDrinks();
       showScreen("screen-drinks");
     });
+    $("pour-shot").addEventListener("click", function () {
+      hideFinishCard();
+      menuFilter = "shots";
+      renderDrinks();
+      showScreen("screen-drinks");
+      var scroller = document.scrollingElement || document.documentElement;
+      if (scroller) scroller.scrollTop = 0;
+    });
     $("finish-card").addEventListener("click", hideFinishCard);
     $("prep-no").addEventListener("click", closePrep);
     $("prep-card").addEventListener("click", function (event) {
@@ -1283,7 +1454,8 @@
     var params = new URLSearchParams(location.search);
     var view = params.get("view");
     if (!view) document.body.dataset.screen = "welcome";
-    if (view === "drinks") {
+    if (view === "drinks" || view === "shots" || view === "mocktails") {
+      if (view !== "drinks") menuFilter = view;
       renderDrinks();
       showScreen("screen-drinks");
     } else if (view === "settings" && params.get("host") === "1") {
@@ -1300,6 +1472,15 @@
     if (location.protocol !== "http:" && location.protocol !== "https:") return;
     if (!("serviceWorker" in navigator)) return;
     if (!document.querySelector('link[rel="manifest"]')) return;
+    var hadController = !!navigator.serviceWorker.controller;
+    var reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      // A new version took over. Reload once, but never in the middle of a pour or in settings.
+      if (!hadController || reloaded) return;
+      if (document.body.dataset.screen !== "welcome") return;
+      reloaded = true;
+      location.reload();
+    });
     navigator.serviceWorker.register("sw.js").catch(function () {});
   }
 

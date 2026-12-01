@@ -151,6 +151,46 @@
     };
   }
 
+  /* A drink counts as a mocktail when every ingredient is something known to be
+     alcohol-free (juice, syrup, soda, ginger beer, garnish...) and nothing names a
+     spirit. Unknown ingredients keep it off the mocktail list, so a cocktail is
+     never labeled alcohol-free by accident. */
+  var BOOZE = ["vodka", "tequila", "rum", "gin", "bourbon", "whiskey", "whisky", "scotch", "rye", "brandy",
+    "cognac", "mezcal", "sec", "liqueur", "schnapps", "wine", "champagne", "prosecco", "vermouth", "bitters",
+    "amaretto", "kahlua", "baileys", "aperol", "campari", "cointreau", "curacao", "chambord", "fireball",
+    "malibu", "jagermeister", "sake", "soju", "absinthe", "hard", "spiked", "spirit", "liquor", "moonshine",
+    "everclear", "grand marnier", "sloe", "port", "sherry", "ale", "lager", "cider"];
+  var SOFT = ["juice", "syrup", "soda", "soda water", "club soda", "sparkling water", "water", "tonic", "ginger beer",
+    "ginger ale", "root beer", "cola", "coke", "sprite", "lemon lime", "lemonade", "limeade", "grenadine", "nectar",
+    "puree", "honey", "agave", "orgeat", "milk", "cream", "tea", "coffee", "mint", "cherry", "cherries", "lime",
+    "lemon", "orange", "wedge", "wheel", "slice", "twist", "peel", "sugar", "salt", "ice", "garnish", "cranberries",
+    "seltzer", "sparkling cider", "apple cider", "na", "non alcoholic", "zero proof", "virgin", "mocktail"];
+
+  function hasWord(text, word) {
+    return (" " + text + " ").indexOf(" " + word + " ") >= 0;
+  }
+
+  function isSoftIngredient(name) {
+    var text = norm(name);
+    if (!text) return false;
+    var safe = text
+      .replace(/\b(ginger|root) (beer|ale)\b/g, "softbeer")
+      .replace(/\b(sparkling|apple) cider\b/g, "softcider")
+      .replace(/\b(soda|sparkling|mineral) water\b/g, "water")
+      .replace(/\bnon alcoholic\b|\bzero proof\b|\bna\b/g, "softna");
+    var softMarked = /softbeer|softcider|softna/.test(safe);
+    if (BOOZE.some(function (word) { return hasWord(safe, word); })) return false;
+    if (/\bbeer\b/.test(safe)) return false;
+    if (softMarked) return true;
+    return SOFT.some(function (word) { return hasWord(text, word); });
+  }
+
+  function isMocktail(drink) {
+    var list = (drink && drink.ingredients) || [];
+    if (!list.length) return false;
+    return list.every(function (ing) { return ing && isSoftIngredient(ing.name); });
+  }
+
   function _selfTest() {
     function eq(a, b, msg) {
       if (a !== b) throw new Error((msg || "assert") + ": " + JSON.stringify(a) + " !== " + JSON.stringify(b));
@@ -180,6 +220,22 @@
     var marg = planDrink(parsed.drinks[1], bottles, 10000);
     eq(marg.ok, false);
     eq(marg.missing.join(","), "tequila,triple sec");
+    var mocks = parseDrinkLines(
+      "Ranch Hand Mule | lime juice 0.75, simple syrup 0.25, top with ginger beer *\n" +
+      "Moscow Mule | vodka 1.5, lime juice 0.5, top with ginger beer *\n" +
+      "Margarita | tequila 2, triple sec 1, lime juice 1\n" +
+      "Hard Lemonade | lemonade 4, hard cider 2\n" +
+      "Beer Shandy | lemonade 3, top with beer *\n" +
+      "Mystery | lime juice 1, house special 1\n" +
+      "Cowpoke Shirley Temple | lime juice 0.25, top with ginger ale *, grenadine *"
+    ).drinks;
+    eq(isMocktail(mocks[0]), true, "virgin mule");
+    eq(isMocktail(mocks[1]), false, "moscow mule");
+    eq(isMocktail(mocks[2]), false, "margarita");
+    eq(isMocktail(mocks[3]), false, "hard lemonade");
+    eq(isMocktail(mocks[4]), false, "shandy");
+    eq(isMocktail(mocks[5]), false, "unknown ingredient");
+    eq(isMocktail(mocks[6]), true, "shirley temple");
     var bad = parseDrinkLines("Nope | vodka");
     if (!bad.errors.length) throw new Error("missing amount should error");
     return "ok";
@@ -191,6 +247,8 @@
     parseDrinkLines: parseDrinkLines,
     formatDrinkLines: formatDrinkLines,
     planDrink: planDrink,
+    isMocktail: isMocktail,
+    isSoftIngredient: isSoftIngredient,
     _selfTest: _selfTest
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);
